@@ -4,6 +4,8 @@ Computes a calibrated opportunity score from Graph Entropy, Actor Handoff Disper
 Step-Level Risk Analysis, and Empirical Trace Consistency.
 """
 
+import re
+
 from backend.models.schema import (
     APScore,
     Process,
@@ -11,6 +13,51 @@ from backend.models.schema import (
     StepActionType,
     StepFeasibility,
 )
+
+
+# Keyword fallback for step names outside APSEngine.STEP_CLASSIFIERS. This is
+# the ONE tier classifier: scoring (here) and execution
+# (backend.deployment.tool_adapters.classify_step) both use it, so a step can
+# never be scored automatable while the executor blocks it. Keywords match at
+# the start of a word ("get" matches "get"/"getting", not "budget"/"target";
+# "sign" matches "signed", not "assigned"). Checked in tier order, most risky first.
+_TIER_KEYWORDS: tuple[tuple[StepActionType, tuple[str, ...]], ...] = (
+    (StepActionType.CRITICAL_TRANSACTION, (
+        "pay", "paid", "refund", "wire", "transfer", "delet", "destroy", "sign",
+        "credential", "rollback", "roll back")),
+    (StepActionType.EXTERNAL_WRITE, ("send", "post", "publish", "email customer")),
+    (StepActionType.DRAFT_ONLY, ("draft", "summar", "prepar", "brief", "email")),
+    (StepActionType.INTERNAL_ACTION, ("assign", "schedul", "updat", "provision", "reconcil", "confirm")),
+    (StepActionType.READ_ONLY, ("fetch", "get", "read", "pars", "alert", "triag")),
+)
+_TIER_PATTERNS = tuple(
+    (tier, re.compile(r"\b(?:" + "|".join(re.escape(word) for word in words) + ")"))
+    for tier, words in _TIER_KEYWORDS
+)
+
+
+def classify_step_name(step_name: str) -> tuple[StepActionType, bool]:
+    """Keyword tier for a step name and whether any keyword matched.
+
+    Unmatched names are READ_ONLY for the executor (its read-only adapter only
+    formats context); the APS engine still scores them conservatively.
+    """
+    lowered = step_name.lower()
+    for tier, pattern in _TIER_PATTERNS:
+        if pattern.search(lowered):
+            return tier, True
+    return StepActionType.READ_ONLY, False
+
+
+# APS confidence, approval flag and risk note for a keyword-classified step.
+_FALLBACK_SCORES: dict[StepActionType, tuple[float, bool, str]] = {
+    StepActionType.CRITICAL_TRANSACTION: (0.15, True, "Critical transaction requires human signoff"),
+    StepActionType.EXTERNAL_WRITE: (0.40, True, "External write: a human sends it"),
+    StepActionType.DRAFT_ONLY: (0.88, True, "Draft mode enabled with human review"),
+    StepActionType.INTERNAL_ACTION: (0.70, True, "Internal action requiring review gate"),
+    StepActionType.READ_ONLY: (0.95, False, "Safe read-only step"),
+}
+_BLOCKED_TIERS = frozenset({StepActionType.CRITICAL_TRANSACTION, StepActionType.EXTERNAL_WRITE})
 
 
 class APSEngine:
@@ -171,30 +218,15 @@ class APSEngine:
             if act.name in self.STEP_CLASSIFIERS:
                 action_type, score, req_approval, risks = self.STEP_CLASSIFIERS[act.name]
             else:
-                # Fallback heuristic for open-domain steps
-                name_lower = act.name.lower()
-                if any(w in name_lower for w in ("pay", "wire", "transfer", "delete", "destroy", "sign")):
-                    action_type = StepActionType.CRITICAL_TRANSACTION
-                    score = 0.15
-                    req_approval = True
-                    risks = ["Critical transaction requires human signoff"]
-                elif any(w in name_lower for w in ("draft", "summary", "brief", "email")):
-                    action_type = StepActionType.DRAFT_ONLY
-                    score = 0.88
-                    req_approval = True
-                    risks = ["Draft mode enabled with human review"]
-                elif any(w in name_lower for w in ("fetch", "get", "read", "parse", "alert", "triage")):
-                    action_type = StepActionType.READ_ONLY
-                    score = 0.95
-                    req_approval = False
-                    risks = ["Safe read-only step"]
+                # Fallback heuristic for open-domain steps (shared with the executor)
+                action_type, matched = classify_step_name(act.name)
+                if matched:
+                    score, req_approval, risk = _FALLBACK_SCORES[action_type]
                 else:
-                    action_type = StepActionType.INTERNAL_ACTION
-                    score = 0.70
-                    req_approval = True
-                    risks = ["Internal action requiring review gate"]
+                    score, req_approval, risk = 0.70, True, "Unrecognised step name; review before enabling"
+                risks = [risk]
 
-            is_auto = score >= 0.70 and action_type != StepActionType.CRITICAL_TRANSACTION
+            is_auto = score >= 0.70 and action_type not in _BLOCKED_TIERS
             results.append(StepFeasibility(
                 step_name=act.name,
                 action_type=action_type,

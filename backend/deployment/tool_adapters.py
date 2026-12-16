@@ -33,7 +33,7 @@ import httpx
 
 from ..models.schema import StepActionType
 from ..observability.tracing import tool_span
-from ..scoring.aps_engine import APSEngine
+from ..scoring.aps_engine import APSEngine, classify_step_name
 from . import execution_guards as guards
 
 logger = logging.getLogger(__name__)
@@ -69,16 +69,8 @@ def classify_step(step_name: str) -> StepActionType:
     entry = APSEngine.STEP_CLASSIFIERS.get(step_name)
     if entry:
         return entry[0]
-    lowered = step_name.lower()
-    if any(word in lowered for word in ("pay", "refund", "delete", "credential", "wire", "rollback")):
-        return StepActionType.CRITICAL_TRANSACTION
-    if any(word in lowered for word in ("send", "post", "publish", "email customer")):
-        return StepActionType.EXTERNAL_WRITE
-    if any(word in lowered for word in ("draft", "summar", "prepare", "brief")):
-        return StepActionType.DRAFT_ONLY
-    if any(word in lowered for word in ("assign", "schedule", "update", "provision", "reconcile", "confirm")):
-        return StepActionType.INTERNAL_ACTION
-    return StepActionType.READ_ONLY
+    # Same keyword classifier the APS engine scores with, so they cannot disagree.
+    return classify_step_name(step_name)[0]
 
 
 def execute_agent_step(
