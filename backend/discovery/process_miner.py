@@ -127,6 +127,11 @@ class ProcessMiner:
             for act in trace:
                 all_actors.update(act.actors)
 
+        # The Process exposes the dominant variant's steps, so its edges may only
+        # connect those steps. Transitions from other variants in the same
+        # category still count toward entropy below, but an edge to a step the
+        # Process does not contain would make the workflow ungeneratable.
+        step_names = {activity.name for activity in representative}
         edges = [
             ProcessEdge(
                 source=source,
@@ -136,6 +141,7 @@ class ProcessMiner:
                 avg_duration_minutes=round(sum(durations) / len(durations), 1),
             )
             for (source, target), durations in all_edges.items()
+            if source in step_names and target in step_names
         ]
 
         # Shannon Graph Transition Entropy. Computed on UNROUNDED probabilities —

@@ -35,3 +35,24 @@ def test_process_graph_contains_evidence_step_nodes():
     visualization = graph.to_visualization()
     assert len(visualization["nodes"]) > 10
     assert len(visualization["edges"]) > 5
+
+
+def test_mined_edges_only_reference_the_process_activities():
+    # A category can hold traces of more than one variant (the sales fixtures mix
+    # lead routing with discount approval). The Process exposes the dominant
+    # variant's steps, so its edges must not point at steps it does not contain.
+    processes = ProcessMiner().mine(ActivityExtractor().extract(demo_messages()))
+    for process in processes:
+        names = {activity.name for activity in process.activities}
+        for edge in process.edges:
+            assert edge.source in names and edge.target in names, (process.name, edge.source, edge.target)
+
+
+def test_every_fixture_process_generates_workflow_code():
+    from backend.deployment.agent_factory import AgentFactory
+    from backend.models.schema import DeploymentConfig
+
+    processes = ProcessMiner().mine(ActivityExtractor().extract(demo_messages()))
+    for process in processes:
+        result = AgentFactory().generate_langgraph_code(process, DeploymentConfig(), process.name)
+        assert result.langgraph_spec["nodes_count"] >= len(process.activities)
