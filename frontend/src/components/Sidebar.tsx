@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, MessageSquare, Activity, BarChart2, Rocket, TrendingUp, FlaskConical, Boxes, Menu, PanelLeftClose, PanelLeftOpen, X, Cpu } from 'lucide-react';
 
+// Pages that stay reachable by address but are not sidebar links still need a mobile header title.
+const unlistedPages: Record<string, string> = { '/social-deck': 'Social Studio', '/showcase': 'Simulation' };
+
 export const navigationGroups = [
   { label: 'Workspace', links: [
     { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -43,7 +46,7 @@ export default function Sidebar() {
       event.preventDefault(); first.focus();
     }
   };
-  const current = navigationGroups.flatMap(group => group.links).find(link => link.href === pathname)?.label;
+  const current = navigationGroups.flatMap(group => group.links).find(link => link.href === pathname)?.label ?? unlistedPages[pathname];
   const links = (mobile = false) => <nav id={mobile ? 'mobile-navigation' : 'primary-navigation'} aria-label={mobile ? 'Mobile navigation' : 'Primary navigation'} className="rail-navigation">
     {navigationGroups.map(group => <div className="nav-group" key={group.label}><p className="nav-group-label">{group.label}</p><ul>{group.links.map(link => {
       const Icon = link.icon;

@@ -15,6 +15,10 @@ const routes = [
   ['/performance', 'Pilot performance'],
 ] as const;
 
+// Social Studio and Simulation stay reachable by address but are not sidebar links.
+const unlistedRoutes = new Set<string>(['/social-deck', '/showcase']);
+const sidebarLinkCount = routes.filter(([route]) => !unlistedRoutes.has(route)).length;
+
 const routeReads: Record<string, string[]> = {
   '/': ['/dashboard/'], '/channels': ['/channels/'],
   '/processes': ['/processes/', '/scores/'], '/scores': ['/processes/', '/scores/'],
@@ -60,7 +64,7 @@ for (const [route, title] of routes) {
   test(`live route ${route} renders its heading and navigation`, async ({ page }) => {
     await navigateReady(page, route);
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(routes.length);
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(sidebarLinkCount);
   });
   test(`mobile layout ${route} remains navigable without page overflow`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -231,7 +235,7 @@ for (const width of [320, 768]) {
       await noHorizontalOverflow(page);
       if (width === 320) {
         await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
-        await expect(page.getByRole('dialog', { name: 'Workspace navigation' }).getByRole('link')).toHaveCount(11);
+        await expect(page.getByRole('dialog', { name: 'Workspace navigation' }).getByRole('link')).toHaveCount(sidebarLinkCount);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('button', { name: 'Open navigation', exact: true })).toBeFocused();
       } else {
