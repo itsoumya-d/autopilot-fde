@@ -15,12 +15,13 @@ from backend.scoring.recommender import Recommender
 from backend.scoring.simulator import ProcessSimulator
 
 print("=" * 85)
-print("🚀 AUTOPILOT FDE 2.0 — CATEGORY-DEFINING PIPELINE STRESS TEST")
+print("AUTOPILOT FDE — PIPELINE WALKTHROUGH ON SYNTHETIC FIXTURE MESSAGES")
 print("=" * 85)
 
 # 1. INGESTION
 msgs = demo_messages()
-print(f"\n📡 Step 1: Ingestion — {len(msgs)} messages across 8 departments")
+departments = {message.metadata.get("department") for message in msgs}
+print(f"\n📡 Step 1: Ingestion — {len(msgs)} messages across {len(departments)} departments")
 
 # 2. ACTIVITY EXTRACTION
 extractor = ActivityExtractor()
@@ -40,7 +41,7 @@ for p in processes:
 # 4. APS SCORING
 engine = APSEngine()
 scores = [engine.score(p) for p in processes]
-print("\n⚡ Step 4: Mathematical APS Opportunity Scoring & ROI Analysis:")
+print("\n⚡ Step 4: APS Opportunity Scoring & Modelled ROI (hand-set weights):")
 score_values = [s.score for s in scores]
 print(f"   Score Range: {min(score_values):.1f} to {max(score_values):.1f} (Spread: {max(score_values) - min(score_values):.1f} pts)")
 
@@ -64,7 +65,7 @@ for r in recs:
 
 # 6. MONTE CARLO SIMULATION
 simulator = ProcessSimulator()
-print("\n🎲 Step 6: Pre-Deployment Monte Carlo Simulation (1,000 Runs/Process):")
+print("\n🎲 Step 6: Monte Carlo Simulation (1,000 simulated runs/process):")
 for p, s in zip(processes[:3], scores[:3]):
     sim = simulator.simulate(p, s, runs=1000, confidence_threshold=0.80)
     print(f"\n   🔬 Simulation for {p.name}:")
@@ -75,9 +76,9 @@ for p, s in zip(processes[:3], scores[:3]):
     print(f"      • Critical Safety Blocks Intercepted: {sim.safety_violations_caught}")
     print(f"      • Bottleneck Step: \"{sim.simulated_bottleneck_step}\"")
 
-# 7. AUTONOMOUS LANGGRAPH CODE GENERATION
+# 7. LANGGRAPH CODE GENERATION
 factory = AgentFactory()
-print("\n🤖 Step 7: Autonomous LangGraph Agent Code Generation:")
+print("\n🤖 Step 7: LangGraph Workflow Code Generation (approval-gated draft):")
 # Generate for the TOP-SCORED process, not an arbitrary one: processes are
 # sorted by name, scores by APS -- zipping them blindly pairs the wrong rows.
 top_process, top_score = max(zip(processes, scores), key=lambda pair: pair[1].score)
@@ -94,5 +95,5 @@ for line in agent.generated_code.python_code.splitlines()[:25]:
 print("   " + "-" * 60)
 
 print("\n" + "=" * 85)
-print("ALL MODULES EXECUTED FLAWLESSLY WITH SCIENTIFIC RIGOR ✅")
+print("Walkthrough complete. All figures above are model outputs on synthetic data.")
 print("=" * 85)
