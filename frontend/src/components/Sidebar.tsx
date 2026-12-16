@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, MessageSquare, Activity, BarChart2, Rocket, TrendingUp, FlaskConical, Share2, Boxes, Menu, PanelLeftClose, PanelLeftOpen, X, Cpu } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, Activity, BarChart2, Rocket, TrendingUp, FlaskConical, Boxes, Menu, PanelLeftClose, PanelLeftOpen, X, Cpu } from 'lucide-react';
 
 export const navigationGroups = [
   { label: 'Workspace', links: [
@@ -20,8 +20,6 @@ export const navigationGroups = [
   { label: 'Studio', links: [
     { href: '/archetypes', label: 'Workflow Lab', icon: FlaskConical },
     { href: '/distillation', label: 'Model Recipes', icon: Cpu },
-    { href: '/showcase', label: 'Simulation', icon: Activity },
-    { href: '/social-deck', label: 'Social Studio', icon: Share2 },
   ] },
 ];
 

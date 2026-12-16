@@ -250,7 +250,7 @@ test('mobile drawer contains focus and dismisses by Escape, backdrop, and route 
   const close = dialog.getByRole('button', { name: 'Close navigation', exact: true });
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(dialog.getByRole('link', { name: 'Social Studio', exact: true })).toBeFocused();
+  await expect(dialog.getByRole('link', { name: 'Model Recipes', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');

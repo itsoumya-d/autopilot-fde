@@ -40,7 +40,9 @@ unrelated object trace selected. Scores now display the API's recommended mode.
 Pilot validation, mutations and lifecycle locks remain unchanged. Model Recipes
 keeps both attestations, data opt-in, redaction limits and artifact-only outcome.
 Social Studio keeps three formats and both clipboard flows; copied examples
-carry their synthetic/illustrative disclosure.
+carry their synthetic/illustrative disclosure. Social Studio (`/social-deck`)
+and the static Simulation showcase (`/showcase`) are no longer in the sidebar;
+both pages remain reachable by URL.
 
 ## Verification and review
 

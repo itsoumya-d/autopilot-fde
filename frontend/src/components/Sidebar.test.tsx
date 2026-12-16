@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 const destinations = [
   ['Overview', '/'], ['Sources', '/channels'], ['Workflows', '/processes'], ['Object Lens', '/objects'], ['Opportunities', '/scores'],
-  ['Pilots', '/deploy'], ['Performance', '/performance'], ['Workflow Lab', '/archetypes'], ['Model Recipes', '/distillation'], ['Simulation', '/showcase'], ['Social Studio', '/social-deck'],
+  ['Pilots', '/deploy'], ['Performance', '/performance'], ['Workflow Lab', '/archetypes'], ['Model Recipes', '/distillation'],
 ];
 
 describe('Sidebar navigation accessibility', () => {
@@ -28,6 +28,13 @@ describe('Sidebar navigation accessibility', () => {
     await user.keyboard(' ');
     expect(screen.getByRole('button', { name: 'Collapse sidebar' }).getAttribute('aria-expanded')).toBe('true');
     for (const [label] of destinations) expect(navigation.getByRole('link', { name: label })).toBeTruthy();
+  });
+  it('does not link the off-product social studio or the static showcase', () => {
+    render(<Sidebar />);
+    const nav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
+    for (const href of ['/social-deck', '/showcase']) {
+      expect(nav.queryAllByRole('link').some(link => link.getAttribute('href') === href)).toBe(false);
+    }
   });
   it('keeps every grouped destination in keyboard order in both desktop modes', async () => {
     const user = userEvent.setup(); render(<Sidebar />);
@@ -55,7 +62,7 @@ describe('Sidebar navigation accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
     const dialog = screen.getByRole('dialog', { name: 'Workspace navigation' });
     const first = within(dialog).getByRole('button', { name: 'Close navigation' });
-    const last = within(dialog).getByRole('link', { name: 'Social Studio' });
+    const last = within(dialog).getByRole('link', { name: 'Model Recipes' });
     first.focus();
     fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(last);
@@ -69,7 +76,7 @@ describe('Sidebar navigation accessibility', () => {
       await userEvent.click(menu);
       const dialog = screen.getByRole('dialog', { name: 'Workspace navigation' });
       expect(menu.getAttribute('aria-expanded')).toBe('true');
-      expect(within(dialog).getAllByRole('link')).toHaveLength(11);
+      expect(within(dialog).getAllByRole('link')).toHaveLength(9);
       if (action === 'cancel') fireEvent(dialog, new Event('cancel', { cancelable: true }));
       else if (action === 'backdrop') fireEvent.click(dialog);
       else if (action === 'link') fireEvent.click(within(dialog).getByRole('link', { name: 'Sources' }));
