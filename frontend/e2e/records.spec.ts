@@ -42,20 +42,32 @@ test('live pilot record lifecycle changes records without starting a worker', as
   expect(saved.some((agent: { id: string }) => agent.id === created.id)).toBe(false);
 });
 
-test('unsupported mined topology shows rejection and creates no pilot record', async ({ page, request }) => {
+test('rejected draft pilot shows the backend reason and creates no pilot record', async ({ page, request }) => {
   const before = await (await request.get(`${API}/agents/`)).json();
   const processes = await (await request.get(`${API}/processes/`)).json();
-  const unsupported = processes.find((process: { name: string }) => process.name === 'Enterprise Deal Desk & Inbound Lead Routing');
-  expect(unsupported).toBeDefined();
+  const workflow = processes.find((process: { name: string }) => process.name === 'Enterprise Deal Desk & Inbound Lead Routing');
+  expect(workflow).toBeDefined();
+  // Every seeded workflow now mines a supported chain, so selection alone cannot
+  // produce a rejection. Name a step the workflow does not have on the way out;
+  // the real backend still makes the decision. Unsupported mined topologies are
+  // covered by the backend suite (tests/test_api_guards.py).
+  const missingStep = 'Step that is not in this workflow';
+  await page.route(`${API}/agents/deploy`, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const body = route.request().postDataJSON();
+    body.config = { ...body.config, enabled_steps: [missingStep] };
+    await route.continue({ postData: JSON.stringify(body) });
+  });
   await page.goto('/deploy');
   await expect(page.getByRole('button', { name: 'Create draft pilot', exact: true })).toBeEnabled();
-  await page.getByLabel('Evidence-backed workflow').selectOption(unsupported.id);
+  await page.getByLabel('Evidence-backed workflow').selectOption(workflow.id);
   const rejectedResponse = page.waitForResponse(r => r.url() === `${API}/agents/deploy` && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Create draft pilot', exact: true }).click();
   const rejected = await rejectedResponse;
+  const reason = `These steps are not eligible for draft automation: ${missingStep}`;
   expect(rejected.status()).toBe(422);
-  expect((await rejected.json()).detail).toBe('Mined edges must reference exact workflow step names.');
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('Mined edges must reference exact workflow step names.');
+  expect((await rejected.json()).detail).toBe(reason);
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(reason);
   await expect(page.getByText('Pilot record created. Pending human approval; no worker was started.', { exact: true })).toHaveCount(0);
   const after = await (await request.get(`${API}/agents/`)).json();
   expect(after).toEqual(before);

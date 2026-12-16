@@ -78,3 +78,56 @@ def test_agent_factory_code_generation():
     assert agent.generated_code is not None
     assert "class WorkflowState(TypedDict):" in agent.generated_code.python_code
     assert "build_agent_graph" in agent.generated_code.python_code
+
+
+def _single_step_process(step_name):
+    process = ProcessMiner().mine(ActivityExtractor().extract(demo_messages()))[0]
+    activity = process.activities[0].model_copy(update={"name": step_name})
+    return process.model_copy(update={"activities": [activity], "edges": []})
+
+
+def test_aps_and_executor_agree_on_unknown_step_tiers():
+    # The score must never call a step automatable while the executor that
+    # runs it would structurally block it (and the tiers must match).
+    from backend.deployment.tool_adapters import classify_step
+    from backend.models.schema import StepActionType
+
+    expected = {
+        "Refund issued": StepActionType.CRITICAL_TRANSACTION,
+        "Customer refund paid": StepActionType.CRITICAL_TRANSACTION,
+        "Vendor paid": StepActionType.CRITICAL_TRANSACTION,
+        "Credential rotated": StepActionType.CRITICAL_TRANSACTION,
+        "Deploy rolled back via rollback": StepActionType.CRITICAL_TRANSACTION,
+        "Send customer notification": StepActionType.EXTERNAL_WRITE,
+        "Release notes published": StepActionType.EXTERNAL_WRITE,
+        "Ticket summarized": StepActionType.DRAFT_ONLY,
+        "Ticket assigned": StepActionType.INTERNAL_ACTION,
+        "Logs fetched": StepActionType.READ_ONLY,
+        "Budget target reviewed": StepActionType.READ_ONLY,
+        "Observe telemetry": StepActionType.READ_ONLY,
+    }
+    blocked_tiers = {StepActionType.CRITICAL_TRANSACTION, StepActionType.EXTERNAL_WRITE}
+    for name, tier in expected.items():
+        (feasibility,) = APSEngine()._evaluate_steps(_single_step_process(name))
+        assert feasibility.action_type == tier, name
+        assert classify_step(name) == tier, name
+        if tier in blocked_tiers:
+            assert not feasibility.is_automatable, name
+            assert feasibility.requires_approval, name
+
+
+def test_keyword_fallback_matches_word_starts_not_substrings():
+    from backend.scoring.aps_engine import classify_step_name
+    from backend.models.schema import StepActionType
+
+    # "get" inside budget/target/widget is not a read; "sign" inside assign is not a signature.
+    assert classify_step_name("Widget budget target reviewed") == (StepActionType.READ_ONLY, False)
+    assert classify_step_name("Ticket assigned") == (StepActionType.INTERNAL_ACTION, True)
+    assert classify_step_name("Contract signed") == (StepActionType.CRITICAL_TRANSACTION, True)
+    assert classify_step_name("Get usage report") == (StepActionType.READ_ONLY, True)
+
+
+def test_unrecognised_step_is_scored_conservatively():
+    (feasibility,) = APSEngine()._evaluate_steps(_single_step_process("Observe telemetry"))
+    assert feasibility.feasibility_score == 0.70
+    assert feasibility.requires_approval

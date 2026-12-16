@@ -10,9 +10,9 @@ metadata:
 
 # AutoPilot FDE skill
 
-Autonomous Forward Deployed Engineer: Slack/WhatsApp streams → discovered
-workflows → APS scores → Monte Carlo ROI forecasts → human-gated LangGraph
-agents.
+Local-first prototype: Slack/WhatsApp streams (synthetic fixtures by default)
+→ discovered workflows → APS scores → modelled Monte Carlo ROI → approval-gated
+LangGraph workflow code.
 
 ## Setup
 
